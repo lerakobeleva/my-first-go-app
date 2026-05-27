@@ -1,0 +1,66 @@
+### 1. Проверка здоровья сервера
+GET http://localhost:8080/health
+
+### 2. Регистрация Алисы
+POST http://localhost:8080/api/register
+Content-Type: application/json
+
+{
+    "email": "alice@example.com",
+    "password": "secret123"
+}
+
+### 3. Регистрация Боба
+POST http://localhost:8080/api/register
+Content-Type: application/json
+
+{
+    "email": "bob@example.com",
+    "password": "secret456"
+}
+
+### 4. ЛОГИН АЛИСЫ (скопируйте токен из ответа!)
+POST http://localhost:8080/api/login
+Content-Type: application/json
+
+{
+    "email": "alice@example.com",
+    "password": "secret123"
+}
+
+### 5. Создать заметку от Алисы (используйте токен user-1)
+POST http://localhost:8080/api/tasks
+Content-Type: application/json
+Authorization: Bearer user-1
+
+{
+    "title": "Изучить Go",
+    "content": "Повторить роутеры, middleware и работу с API"
+}
+
+### 6. ЛОГИН БОБА (скопируйте токен из ответа!)
+POST http://localhost:8080/api/login
+Content-Type: application/json
+
+{
+    "email": "bob@example.com",
+    "password": "secret456"
+}
+
+### 7. Создать заметку от Боба (используйте токен user-2)
+POST http://localhost:8080/api/tasks
+Content-Type: application/json
+Authorization: Bearer user-2
+
+{
+    "title": "Заметка Боба",
+    "content": "Это должен видеть только Боб"
+}
+
+### 8. ПОЛУЧИТЬ ЗАМЕТКИ АЛИСЫ (только её задачи)
+GET http://localhost:8080/api/tasks
+Authorization: Bearer user-1
+
+### 9. ПОЛУЧИТЬ ЗАМЕТКИ БОБА (только его задачи)
+GET http://localhost:8080/api/tasks
+Authorization: Bearer user-2

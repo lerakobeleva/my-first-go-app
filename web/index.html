@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Сервис заметок</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 900px; margin: 50px auto; padding: 20px; }
+        input, textarea, button { margin: 10px 0; padding: 8px; width: 100%; max-width: 400px; display: block; }
+        button { background: #0066cc; color: white; border: none; cursor: pointer; width: auto; }
+        button:hover { background: #0055aa; }
+        .task { background: #f0f0f0; margin: 10px 0; padding: 10px; border-radius: 5px; }
+        .completed { text-decoration: line-through; color: #888; }
+        hr { margin: 20px 0; }
+        .hidden { display: none; }
+        .error { color: red; font-size: 14px; margin: 5px 0; }
+        .success { color: green; font-size: 14px; margin: 5px 0; }
+        .header { display: flex; justify-content: space-between; align-items: center; }
+        
+        /* Две колонки для регистрации и входа */
+        .auth-container {
+            display: flex;
+            gap: 40px;
+            flex-wrap: wrap;
+        }
+        .auth-box {
+            flex: 1;
+            min-width: 250px;
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+        }
+        .auth-box h3 {
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+    <div id="status"></div>
+
+    <!-- БЛОК АВТОРИЗАЦИИ (регистрация + вход) — СКРЫВАЕТСЯ ПОСЛЕ ВХОДА -->
+    <div id="authSection">
+        <h1>📝 Мои заметки</h1>
+        
+        <div class="auth-container">
+            <!-- Левая колонка: Регистрация -->
+            <div class="auth-box">
+                <h3>📝 Регистрация</h3>
+                <input type="email" id="registerEmail" placeholder="Email">
+                <input type="password" id="registerPassword" placeholder="Пароль">
+                <div id="registerError" class="error"></div>
+                <button onclick="register()">Зарегистрироваться</button>
+            </div>
+
+            <!-- Правая колонка: Вход -->
+            <div class="auth-box">
+                <h3>🔐 Вход</h3>
+                <input type="email" id="loginEmail" placeholder="Email">
+                <input type="password" id="loginPassword" placeholder="Пароль">
+                <div id="loginError" class="error"></div>
+                <button onclick="login()">Войти</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- БЛОК ЗАМЕТОК (появляется после входа) -->
+    <div id="todoSection" class="hidden">
+        <div class="header">
+            <h1>📝 Мои заметки</h1>
+            <button onclick="logout()" style="background: #cc0000;">🚪 Выйти</button>
+        </div>
+        
+        <h3>✨ Создать новую задачу</h3>
+        <input type="text" id="taskTitle" placeholder="Заголовок задачи">
+        <textarea id="taskContent" placeholder="Описание задачи" rows="3"></textarea>
+        <button onclick="createTask()">➕ Создать задачу</button>
+        
+        <h3>📋 Мои задачи</h3>
+        <div id="tasksList"></div>
+    </div>
+
+    <script>
+        let authToken = localStorage.getItem('token');
+        
+        // Проверяем, есть ли сохранённый токен
+        if (authToken) {
+            checkTokenAndShow();
+        }
+        
+        async function checkTokenAndShow() {
+            try {
+                const response = await fetch('/api/tasks', {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+                
+                if (response.ok) {
+                    showTodoSection();
+                    loadTasks();
+                } else {
+                    localStorage.removeItem('token');
+                    showAuthSection();
+                }
+            } catch (error) {
+                localStorage.removeItem('token');
+                showAuthSection();
+            }
+        }
+        
+        function showAuthSection() {
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('todoSection').classList.add('hidden');
+            clearErrors();
+        }
+        
+        function showTodoSection() {
+            document.getElementById('authSection').classList.add('hidden');
+            document.getElementById('todoSection').classList.remove('hidden');
+            clearErrors();
+        }
+        
+        function clearErrors() {
+            document.getElementById('registerError').innerHTML = '';
+            document.getElementById('loginError').innerHTML = '';
+        }
+        
+        function showStatus(message, isError = false) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="${isError ? 'error' : 'success'}">${message}</div>`;
+            setTimeout(() => { statusDiv.innerHTML = ''; }, 3000);
+        }
+        
+        async function register() {
+            const email = document.getElementById('registerEmail').value;
+            const password = document.getElementById('registerPassword').value;
+            const errorDiv = document.getElementById('registerError');
+            
+            if (!email || !password) {
+                errorDiv.innerHTML = '❌ Заполните все поля';
+                return;
+            }
+            
+            const response = await fetch('/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok) {
+                showStatus('✅ Регистрация успешна! Теперь войдите.');
+                document.getElementById('loginEmail').value = email;
+                document.getElementById('loginPassword').value = '';
+                errorDiv.innerHTML = '';
+            } else {
+                errorDiv.innerHTML = `❌ ${data.error}`;
+            }
+        }
+        
+        async function login() {
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            const errorDiv = document.getElementById('loginError');
+            
+            if (!email || !password) {
+                errorDiv.innerHTML = '❌ Заполните все поля';
+                return;
+            }
+            
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            
+            const data = await response.json();
+            
+            if (response.ok) {
+                authToken = data.token;
+                localStorage.setItem('token', authToken);
+                showStatus(`✅ Добро пожаловать, ${email}!`);
+                showTodoSection();
+                loadTasks();
+                errorDiv.innerHTML = '';
+            } else {
+                errorDiv.innerHTML = `❌ ${data.error}`;
+            }
+        }
+        
+        async function loadTasks() {
+    const response = await fetch('/api/tasks', {
+        headers: { 'Authorization': `Bearer ${authToken}` }
+    });
+    
+    const tasks = await response.json();
+    const tasksDiv = document.getElementById('tasksList');
+    
+    if (!Array.isArray(tasks) || tasks.length === 0) {
+        tasksDiv.innerHTML = '<p>✨ У вас пока нет задач. Создайте первую!</p>';
+        return;
+    }
+    
+    tasksDiv.innerHTML = tasks.map(task => `
+        <div class="task ${task.completed ? 'completed' : ''}">
+            <strong>${escapeHtml(task.title)}</strong>
+            <p>${escapeHtml(task.content)}</p>
+            <small>Создано: ${formatDate(task.created_at)}</small>
+            <br><br>
+            <button onclick="toggleTask(${task.id}, ${!task.completed})" 
+                    style="width: auto; display: inline-block; margin-right: 5px;">
+                ${task.completed ? '🔄 Вернуть' : '✅ Выполнить'}
+            </button>
+            <button onclick="deleteTask(${task.id})" 
+                    style="width: auto; display: inline-block; background: #cc0000;">
+                🗑️ Удалить
+            </button>
+        </div>
+    `).join('');
+}
+
+// Функция форматирования даты (добавить в начало файла, после других функций)
+function formatDate(dateString) {
+    const date = new Date(dateString);
+    const day = date.getDate().toString().padStart(2, '0');
+    const month = (date.getMonth() + 1).toString().padStart(2, '0');
+    const year = date.getFullYear();
+    const hours = date.getHours().toString().padStart(2, '0');
+    const minutes = date.getMinutes().toString().padStart(2, '0');
+    const seconds = date.getSeconds().toString().padStart(2, '0');
+    return `${day}/${month}/${year} ${hours}:${minutes}:${seconds}`;
+}
+        
+        async function createTask() {
+            const title = document.getElementById('taskTitle').value;
+            const content = document.getElementById('taskContent').value;
+            
+            if (!title) {
+                showStatus('❌ Введите заголовок задачи', true);
+                return;
+            }
+            
+            const response = await fetch('/api/tasks', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${authToken}`
+                },
+                body: JSON.stringify({ title, content })
+            });
+            
+            if (response.ok) {
+                document.getElementById('taskTitle').value = '';
+                document.getElementById('taskContent').value = '';
+                showStatus('✅ Задача создана!');
+                loadTasks();
+            } else {
+                const error = await response.json();
+                showStatus(`❌ Ошибка: ${error.error}`, true);
+            }
+        }
+        
+        async function toggleTask(taskId, completed) {
+            const response = await fetch(`/api/tasks/${taskId}`, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${authToken}`
+                },
+                body: JSON.stringify({ completed, title: '', content: '' })
+            });
+            
+            if (response.ok) {
+                loadTasks();
+            }
+        }
+        
+        async function deleteTask(taskId) {
+            if (!confirm('Удалить задачу?')) return;
+            
+            const response = await fetch(`/api/tasks/${taskId}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${authToken}` }
+            });
+            
+            if (response.ok) {
+                showStatus('✅ Задача удалена');
+                loadTasks();
+            }
+        }
+        
+        function logout() {
+            localStorage.removeItem('token');
+            authToken = null;
+            showAuthSection();
+            document.getElementById('registerEmail').value = '';
+            document.getElementById('registerPassword').value = '';
+            document.getElementById('loginEmail').value = '';
+            document.getElementById('loginPassword').value = '';
+            showStatus('👋 Вы вышли из системы');
+        }
+        
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

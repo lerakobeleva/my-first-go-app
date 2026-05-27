@@ -1,0 +1,42 @@
+# Binaries and build artifacts
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+my-first-go-app
+my-first-go-app.exe
+
+# Go workspace files
+go.work
+go.work.sum
+
+# Test binaries and coverage
+*.test
+*.out
+coverage.html
+coverage.out
+
+# Environment files with secrets
+.env
+.env.local
+.env.*.local
+
+# Dependencies
+vendor/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Database files
+*.db
+*.db-shm
+*.db-wal
